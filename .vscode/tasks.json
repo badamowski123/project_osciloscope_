@@ -1,0 +1,38 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Firmware: Kompiluj (make fw)",
+      "type": "shell",
+      "command": "make",
+      "args": ["fw"],
+      "group": "build",
+      "problemMatcher": []
+    },
+    {
+      "label": "Symulacja: Kompiluj i uruchom (make sim)",
+      "type": "shell",
+      "command": "make",
+      "args": ["sim"],
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Symulacja: Otwórz w Surfer (VS Code)",
+      "type": "shell",
+      "command": "code",
+      "args": ["--reuse-window", "build/sim/tb_top.vcd"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Projekt: Wyczyść build (make clean)",
+      "type": "shell",
+      "command": "make",
+      "args": ["clean"],
+      "problemMatcher": []
+    }
+  ]
+}

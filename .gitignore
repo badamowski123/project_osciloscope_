@@ -1,0 +1,15 @@
+# Gowin EDA
+impl/
+*.gprj.user
+
+# Katalog z artefaktami budowania (firmware i symulacja)
+build/
+
+# Pliki tymczasowe symulacji i kompilacji
+*.vvp
+*.vcd
+*.elf
+*.bin
+*.dis
+__pycache__/
+*.pyc
