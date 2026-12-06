@@ -174,4 +174,5 @@ module top_hdmi (
         .O  (tmds_clk_p),
         .OB (tmds_clk_n)
     );
+    
 endmodule

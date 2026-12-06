@@ -4,6 +4,56 @@ Wszystkie istotne zmiany w strukturze projektu, kodzie RTL, firmware oraz narzę
 
 ---
 
+## [2026-12-06 14:50] Integracja `top.v` z `top_hdmi`, ujednolicenie nazw i ergonomia budowania
+
+### Zmiany w RTL, ograniczeniach i symulacji
+- **`hw/rtl/top.v`**:
+  - Ujednolicono nazwę głównego zegara wejściowego z `clk` na `clk_27m` oraz nazwę instancji procesora na `u_cpu` (`picorv32`), dopinając nieużywane wejścia `pcpi_*` i `irq` do `0`.
+  - Dodano porty wyjścia HDMI (`tmds_clk_p/n`, `tmds_d_p/n`) i podpięto moduł `top_hdmi` jako instancję `u_hdmi`, dzięki czemu `top` jest jedynym modułem nadrzędnym projektu.
+- **`hw/constraints/tangnano20k.cst` oraz `hw/constraints/tangnano20k.sdc`**:
+  - Usunięto przestarzałe zakomentowane wpisy dla `clk` oraz odkomentowano piny `btn_rst` i `led[0..5]`.
+  - Zaktualizowano ścieżki zegarów generowanych w pliku `.sdc` pod hierarchię `u_hdmi/clk_serial` i `u_hdmi/clk_pixel`.
+- **`hw/sim/gowin_sim_stubs.v`, `hw/sim/files.f`, `hw/sim/tb_top.v`**:
+  - Dodano modele symulacyjne prymitywów Gowin (`rPLL`, `CLKDIV`, `OSER10`, `ELVDS_OBUF`) dla `iverilog` oraz zaktualizowano `tb_top.v` o zegar `clk_27m`, porty TMDS i kontrolę `u_hdmi.pll_lock`.
+
+### Zmiany w narzędziach budowania i VS Code
+- **`scripts/bin2hex.py` oraz `fw/Makefile`**:
+  - Dodano opcjonalny parametr `--words N` (oraz zmienną `HEX_WORDS ?= 0` w `fw/Makefile`) dopełniający plik `.hex` zerami i kontrolujący limit rozmiaru.
+- **`Makefile`**:
+  - Dodano cel `make lint` (`iverilog -g2012 -Wall -Wno-timescale -I hw/rtl -t null`).
+  - Rozszerzono cel `make sim` o generowanie `build/sim/firmware.hex` z paddingiem (`--words 4096`), co eliminuje ostrzeżenie `$readmemh` o braku słów w symulacji przy zachowaniu domyślnego `build/fw/firmware.hex` bez wymuszonego paddingu.
+- **`.vscode/tasks.json`**:
+  - Dodano zadanie `RTL: Sprawdź składnię (make lint)` oraz powiązano zadanie `Symulacja: Otwórz w Surfer (VS Code)` przez `dependsOn` z zadaniem `make sim`.
+
+### Weryfikacja
+- `make lint`: brak błędów oraz brak ostrzeżeń w plikach projektu (poza znanymi ostrzeżeniami `@*` w zewnętrznym `hw/rtl/cpu/picorv32.v`).
+- `make clean && make all`: kompilacja firmware (`text=144 B`) oraz symulacja `iverilog` + `vvp` bez ostrzeżeń `$readmemh` (`OK: symulacja zakonczona pomyslnie, led = 111111, mem_addr = 0x00000044, pll_lock = 1`).
+
+---
+
+## [2026-12-06 14:15] Uporządkowanie startupu C, skryptu linkera i `fw/Makefile`
+
+### Zmiany w plikach firmware
+- **`fw/startup/start.S`**:
+  - Dodano inicjalizację wskaźnika globalnego `gp` (`__global_pointer$`) w bloku `.option push` / `.option norelax` / `.option pop`.
+  - Zastąpiono zahardkodowany adres stosu (`0x4000`) symbolem `_estack` wyliczanym w skrypcie linkera.
+  - Dodano pętlę zerującą obszar `.bss` od `_sbss` do `_ebss` (z bezpiecznym pominięciem, gdy sekcja `.bss` jest pusta).
+  - Dodano zerowanie rejestrów argumentów `a0`, `a1` przed wywołaniem `main()` oraz atrybuty ELF `.type` / `.size` dla `_start`.
+- **`fw/linker/sections.lds`**:
+  - Dodano symbole `_estack` (koniec `RAM` wyrównany w dół do 16 bajtów pod ABI `ilp32`), `_min_stack_size = 1K`, `_sdata`, `_edata`, `_ssdata`, `_sbss`, `_ebss`, `_end` oraz `PROVIDE(__global_pointer$ = _ssdata + 0x800)`.
+  - Dodano wyrównanie `ALIGN(4)` dla sekcji, wydzielono sekcję `.sdata` grupującą `.srodata*` i `.sdata*` bezpośrednio przed `.sbss*` w zasięgu `gp`, rozszerzono `.bss (NOLOAD)` o `*(.sbss*)` i `*(COMMON)` oraz odrzucono zbędne sekcje (`.eh_frame*`, `.comment*`, `.note*`).
+  - Dodano asercję `ASSERT((_end + _min_stack_size) <= _estack, ...)` chroniącą przed przepełnieniem pamięci RAM (16 KB BSRAM).
+- **`fw/Makefile`**:
+  - Rozdzielono kompilację na pliki obiektowe w `build/fw/obj/` oraz dodano flagi `-MMD -MP` (`-include $(DEPS)`), dzięki czemu zmiany w dowolnym nagłówku w `fw/include/` automatycznie wyzwalają rekompilację.
+  - Dodano `-ffunction-sections -fdata-sections`, aby flaga linkera `-Wl,--gc-sections` usuwała nieużywane funkcje i dane, a także `-lgcc`, generowanie mapy pamięci `build/fw/firmware.map` oraz `-Wl,--no-warn-rwx-segments`.
+
+### Weryfikacja
+- `make clean && make all` oraz `make -C fw disasm` zakończone sukcesem:
+  - Kompilacja firmware (`rv32im`): `text=144 B, data=0 B, bss=0 B` (`build/fw/firmware.elf`, `build/fw/firmware.hex`, `build/fw/firmware.map`, `build/fw/firmware.dis`).
+  - Symulacja `iverilog` + `vvp`: `OK: symulacja zakonczona pomyslnie, led = 111111, mem_addr = 0x00000044`.
+
+---
+
 ## [2026-11-29 20:57] Reorganizacja struktury projektu FPGA + RISC-V
 
 project_osciloscope/

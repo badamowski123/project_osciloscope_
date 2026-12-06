@@ -1,14 +1,18 @@
 module top (
-    input  wire       clk,      // 27 MHz (pin 4)
-    input  wire       btn_rst,  // Przycisk S1 (pin 88, aktywny stanem wysokim)
-    output wire [5:0] led       // Diody LED0-LED5 (piny 15-20, aktywne stanem niskim)
+    input  wire       clk_27m,    // Zegar 27 MHz (pin 4)
+    input  wire       btn_rst,    // Przycisk S1 (pin 88, aktywny stanem wysokim)
+    output wire [5:0] led,        // Diody LED0-LED5 (piny 15-20, aktywne stanem niskim)
+    output wire       tmds_clk_p, // HDMI TMDS zegar + (pin 33)
+    output wire       tmds_clk_n, // HDMI TMDS zegar - (pin 34)
+    output wire [2:0] tmds_d_p,   // HDMI TMDS dane + (piny 35, 37, 39)
+    output wire [2:0] tmds_d_n    // HDMI TMDS dane - (piny 36, 38, 40)
 );
     // Generator Power-on Reset + obsługa przycisku S1
     // PicoRV32 wymaga aktywnego stanu niskiego na resetn przy starcie
     reg [5:0] reset_cnt = 6'd0;
     wire resetn = &reset_cnt;
 
-    always @(posedge clk) begin
+    always @(posedge clk_27m) begin
         if (btn_rst)
             reset_cnt <= 6'd0;
         else if (!resetn)
@@ -30,16 +34,21 @@ module top (
         .ENABLE_DIV(1),
         .ENABLE_IRQ(0),
         .PROGADDR_RESET(32'h0000_0000)
-    ) cpu (
-        .clk       (clk),
-        .resetn    (resetn),
-        .mem_valid (mem_valid),
-        .mem_instr (mem_instr),
-        .mem_ready (mem_ready),
-        .mem_addr  (mem_addr),
-        .mem_wdata (mem_wdata),
-        .mem_wstrb (mem_wstrb),
-        .mem_rdata (mem_rdata)
+    ) u_cpu (
+        .clk        (clk_27m),
+        .resetn     (resetn),
+        .mem_valid  (mem_valid),
+        .mem_instr  (mem_instr),
+        .mem_ready  (mem_ready),
+        .mem_addr   (mem_addr),
+        .mem_wdata  (mem_wdata),
+        .mem_wstrb  (mem_wstrb),
+        .mem_rdata  (mem_rdata),
+        .pcpi_wr    (1'b0),
+        .pcpi_rd    (32'd0),
+        .pcpi_wait  (1'b0),
+        .pcpi_ready (1'b0),
+        .irq        (32'd0)
     );
 
     // Dekodowanie adresów: 16 KB RAM (0x0000_0000 - 0x0000_3FFF) oraz LED (0x1000_0000)
@@ -58,7 +67,7 @@ module top (
     reg [31:0] ram_rdata;
     wire ram_en = mem_valid && !mem_ready && is_ram;
 
-    always @(posedge clk) begin
+    always @(posedge clk_27m) begin
         if (ram_en) begin
             if (mem_wstrb[0]) memory[mem_addr[13:2]][ 7: 0] <= mem_wdata[ 7: 0];
             if (mem_wstrb[1]) memory[mem_addr[13:2]][15: 8] <= mem_wdata[15: 8];
@@ -75,7 +84,7 @@ module top (
     assign led = ~led_reg; // Inwersja: stan 0 zapala diody na Tang Nano 20K
     assign mem_rdata = is_ram ? ram_rdata : io_rdata;
 
-    always @(posedge clk) begin
+    always @(posedge clk_27m) begin
         mem_ready <= 1'b0;
         if (mem_valid && !mem_ready) begin
             mem_ready <= 1'b1;
@@ -87,4 +96,13 @@ module top (
             end
         end
     end
+
+    // Podsystem wyjścia wideo HDMI (1280x720@60Hz)
+    top_hdmi u_hdmi (
+        .clk_27m    (clk_27m),
+        .tmds_clk_p (tmds_clk_p),
+        .tmds_clk_n (tmds_clk_n),
+        .tmds_d_p   (tmds_d_p),
+        .tmds_d_n   (tmds_d_n)
+    );
 endmodule
