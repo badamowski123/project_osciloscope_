@@ -5,3 +5,4 @@ hw/rtl/video/video_timing.v
 hw/rtl/video/top_hdmi.v
 hw/rtl/top.v
 hw/sim/tb_top.v
+hw/rtl/cpu/ram.v

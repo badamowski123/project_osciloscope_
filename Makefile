@@ -14,7 +14,8 @@ RTL_LINT_FILES := \
 	hw/rtl/video/tmds_encoder.v \
 	hw/rtl/video/video_timing.v \
 	hw/rtl/video/top_hdmi.v \
-	hw/rtl/top.v
+	hw/rtl/top.v \
+	hw/rtl/cpu/ram.v
 
 .PHONY: all fw sim lint clean
 

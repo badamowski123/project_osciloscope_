@@ -4,6 +4,24 @@ Wszystkie istotne zmiany w strukturze projektu, kodzie RTL, firmware oraz narzę
 
 ---
 
+## [2026-12-07 15:45] Usunięcie starszego planu i ujednolicenie mapy adresów MMIO
+
+### Zmiany w dokumentacji i definicjach mapy pamięci
+- **`docs/`**:
+  - Usunięto starszy, sprzeczny dokument `docs/Plan projektu — Oscyloskop cyfrowy na FPGA Tang Nano 20K (PicoRV32).pdf` (wariant AD9280 z odwrotną mapą MMIO). Jedynym planem źródłowym jest `docs/PLAN_ARCHITEKTURY_OSCYLOSKOPU.md` (+ `.pdf`).
+- **`docs/memory_map.md`**:
+  - Rozszerzono i ujednolicono tabelę obszarów oraz szczegółowych rejestrów zgodnie z `docs/PLAN_ARCHITEKTURY_OSCYLOSKOPU.md` (`0x0` `prog_ram`, `0x1` `uart_gpio`: LED `0x1000_0000`, UART `0x1000_0100`, GPIO `0x1000_0200`; `0x2` `scope_regs` `0x2000_0000` + okno próbek `sample_bsram` `0x2001_0000`; `0x3` `osd_char_ram` `0x3000_0000`).
+  - Wyraźnie oznaczono status (`Aktywne` vs `Planowane`) oraz dodano uwagi o obecnym rozmiarze RAM (16 KB aktywne vs 32 KB docelowe) i rozmiarze OSD dla 1280×720 (`160×45` = 7200 B).
+- **`hw/rtl/include/mmap.vh` oraz `fw/include/mmap.h`**:
+  - Zsynchronizowano stałe adresowe (oraz makra rejestrów i masek bitowych w `fw/include/mmap.h`) z `docs/memory_map.md`.
+  - Zachowano `RAM_SIZE = 16 KB` (`0x0000_4000`) oraz `MMIO_LED_ADDR = 0x1000_0000`, aby definicje były w 100% zgodne z obecnym `hw/rtl/top.v` i `fw/linker/sections.lds`.
+
+### Weryfikacja
+- `make lint`: brak błędów i brak nowych ostrzeżeń (wyłącznie znane `@*` w `hw/rtl/cpu/picorv32.v`).
+- `make clean && make all`: kompilacja firmware (`text=144 B, data=0 B, bss=0 B`) oraz symulacja `iverilog` + `vvp` zakończone sukcesem (`OK: symulacja zakonczona pomyslnie, led = 111111, mem_addr = 0x00000044, pll_lock = 1`).
+
+---
+
 ## [2026-12-06 14:50] Integracja `top.v` z `top_hdmi`, ujednolicenie nazw i ergonomia budowania
 
 ### Zmiany w RTL, ograniczeniach i symulacji
