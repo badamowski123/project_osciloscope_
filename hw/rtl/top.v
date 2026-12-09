@@ -77,14 +77,13 @@ module top (
     wire uart_tx_busy;
     wire uart_tx_start = mem_valid && !mem_ready && is_uart_data && mem_wstrb[0];       // Wzorzec: odrozniamy zapis (mem_wstrb[0]) od odczytu!
 
-    uart u_uart (
+    uart_tx u_uart (
         .clk_27m(clk_27m),
         .resetn(resetn),
         .uart_tx(uart_tx),
         .tx_start(uart_tx_start),
         .tx_data(mem_wdata[7:0]),
-        .tx_busy(uart_tx_busy),
-
+        .tx_busy(uart_tx_busy)
     );
 
     // Podsystem wyjścia wideo HDMI (1280x720@60Hz) --------------------------------------------
@@ -113,7 +112,7 @@ module top (
                 if (mem_wstrb[0]) led_reg <= mem_wdata[5:0];                        // aktualizacja led_reg
                 io_rdata <= {26'd0, led_reg};                                       // io_rdata -> status diod
 
-            end else if (uart_tx_busy) io_rdata <= {31'd0, uart_tx_busy};           // io_rdata -> status tx
+            end else if (uart_tx_status) io_rdata <= {31'd0, uart_tx_busy};           // io_rdata -> status tx
 
                 else io_rdata <= 32'h0;                                             // io_rdata -> czyste
 
